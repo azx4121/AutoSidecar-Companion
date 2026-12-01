@@ -21,7 +21,7 @@ import WDSession
 //                             the menu's Quality presets set chroma + depth and are remembered
 //        --depth 8|10         default 10 (HEVC Main10, smooth gradients)
 //        --hdr                try HDR10 for a capable iPad on USB (macOS 26+)
-//        --color srgb|p3      default srgb; p3 is experimental (BUG-033)
+//        --color auto|srgb    default auto; p3 is retained as an alias for auto
 //        --fps N              default 60 (24...120)
 //        --space native|more|most  default native: one capture pixel per panel pixel
 
@@ -538,8 +538,8 @@ func parseOptions() -> HostController.Options {
             }
         case "--color":
             switch value() {
-            case "p3": options.displayP3 = true
-            case "srgb": options.displayP3 = false
+            case "auto", "p3": options.explicitSRGB = false
+            case "srgb": options.explicitSRGB = true
             case let other: fail("unknown colour mode \(other)")
             }
         case "--chroma":
@@ -601,7 +601,7 @@ if CommandLine.arguments == [CommandLine.arguments[0], "--portable-check"] {
 }
 guard MainActor.assumeIsolated({ PortableSetup.prepare() }) else { exit(0) }
 let options = parseOptions()
-Log.info("WiredDisplayHost starting over \(options.lan.map { "LAN on \($0.interfaceName)" } ?? "USB"); input \(options.allowInput ? "enabled" : "disabled"), codec \(options.codec.map { "\($0)" } ?? "h264"), \(options.bitrateMbps) Mbit/s, \(options.fpsOverride.map { "\($0) fps" } ?? "refresh follows the iPad (max 120)"), colour \(options.displayP3 ? "Display P3" : "sRGB")")
+Log.info("WiredDisplayHost starting over \(options.lan.map { "LAN on \($0.interfaceName)" } ?? "USB"); input \(options.allowInput ? "enabled" : "disabled"), codec \(options.codec.map { "\($0)" } ?? "h264"), \(options.bitrateMbps) Mbit/s, \(options.fpsOverride.map { "\($0) fps" } ?? "refresh follows the iPad (max 120)"), colour \(options.explicitSRGB ? "sRGB" : "automatic")")
 if !CGPreflightScreenCaptureAccess() {
     Log.warn("Screen Recording not granted; requesting (the stream will be black until granted)")
     _ = CGRequestScreenCaptureAccess()

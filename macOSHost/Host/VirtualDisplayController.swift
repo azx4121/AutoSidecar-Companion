@@ -117,7 +117,8 @@ final class VirtualDisplayController {
         }
         return StreamConfig(pixelWidth: width, pixelHeight: height, pointWidth: UInt32(points.width),
                             pointHeight: UInt32(points.height), refreshHz: UInt16(refreshHz),
-                            codec: hdr10 ? .hevc : .h264, hdr10: hdr10)
+                            codec: hdr10 ? .hevc : .h264, hdr10: hdr10,
+                            displayP3: !hdr10 && wideColor && created.appliedWideColor)
     }
 
     static func canChangeSpace(on displayID: CGDirectDisplayID) -> Bool {

@@ -14,7 +14,7 @@ from xml.etree import ElementTree as ET
 HERE = Path(__file__).resolve().parent
 APP = "AutoSidecar Companion"
 IDENTIFIER = "org.autosidecar.companion"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 
 def run(*args, **kwargs):

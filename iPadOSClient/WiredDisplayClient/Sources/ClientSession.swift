@@ -763,13 +763,18 @@ final class ClientSession: @unchecked Sendable {
                 guard peerHello != nil else { throw WireError.invalidValue("config before hello") }
                 guard videoActive else { return } // late config from before a pause
                 guard !streamConfig.hdr10 || hello.supportsHDR10 else { throw WireError.invalidValue("HDR10 was not negotiated") }
+                guard !streamConfig.displayP3 || hello.supportsDisplayP3 else {
+                    throw WireError.invalidValue("SDR Display P3 was not negotiated")
+                }
                 // A new point size alone (the Mac's "looks like" changed) keeps
                 // the decoder; a new codec or pixel size starts over.
                 if config?.codec != streamConfig.codec || config?.pixelWidth != streamConfig.pixelWidth
-                    || config?.pixelHeight != streamConfig.pixelHeight || config?.hdr10 != streamConfig.hdr10 {
+                    || config?.pixelHeight != streamConfig.pixelHeight || config?.hdr10 != streamConfig.hdr10
+                    || config?.displayP3 != streamConfig.displayP3 {
                     format = nil
                 }
                 renderer.selectHDR10(streamConfig.hdr10)
+                renderer.selectDisplayP3(streamConfig.displayP3)
                 config = streamConfig
                 ui {
                     $0.streamConfig = streamConfig

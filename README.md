@@ -1,4 +1,4 @@
-# AutoSidecar Companion 0.2.0
+# AutoSidecar Companion 0.2.1 · 開發預覽
 
 繁體中文 · [English](README.en.md)
 
@@ -7,8 +7,8 @@ Mac 主程式與 iPad 接收器皆支援繁體中文與英文，並依各自的�
 **用一條 USB-C 資料線，把 iPad 變成 Mac 的有線延伸螢幕，畫面和聲音一起傳。**
 
 - **Mac 音效從 iPad 播放**。透過 USB 傳送 48 kHz 雙聲道無壓縮 PCM，從 iPad 喇叭或所選的耳機播放，音量可在 macOS 調整。
-- **Retina 原生解析度、最高 120 FPS 串流**。依 iPad 面板自動調整解析度與更新率，ProMotion 機型可協商高刷，也可選用 60 Hz 相容模式。
-- **支援 HDR10**。需要 macOS 26 以上、相容的 Mac 擷取與編碼，以及支援 HDR 的 iPad。HDR 條件不足時會自動使用 SDR。
+- **依接上的 iPad 自動配對畫面**。以內建面板像素、橫直方向、系統回報的更新率為準，最高協商 120 Hz。低耗電或過熱時上限為 60 Hz；連續兩個區間觀察到傳輸丟幀時，高刷自動降為 60 Hz，可重新連線重試高刷。
+- **自動選擇色彩**。雙端條件足夠時使用 HDR10；否則，支援廣色域且使用新版接收器的 iPad 使用 Display P3 SDR，其餘使用 sRGB。選色域不等於替實體面板做色彩校正。
 
 **高刷桌面請使用連到 Mac 的鍵盤與滑鼠。** 公開版 Companion 的高刷觸控仍待實機驗收。
 
@@ -16,7 +16,7 @@ Mac 主程式與 iPad 接收器皆支援繁體中文與英文，並依各自的�
 
 [下載 AutoSidecar Companion 原始碼（ZIP）](https://github.com/azx4121/AutoSidecar-Companion/archive/main.zip)
 
-**目前提供原始碼開發預覽。** 下方有 Mac 安裝包的建置指令，以及用 Xcode 把接收器直接裝到 iPad 的做法。
+**目前提供原始碼開發預覽，不是可直接安裝的正式版。** 請更新 Mac 主機與 iPad 接收器才能使用新的 SDR 廣色域協商；舊接收器仍可使用原本的原生尺寸與相容色彩。接收器請由自己的 Xcode 帳號簽署；個人裝置的免費描述檔不對外發佈。
 
 **正式版安裝流程（待發行與實機驗證）**。雙擊 Mac 安裝包 → 用 iPad 相機掃描 Mac 設定畫面的 QR 碼，安裝並開啟接收器 → 插上 USB-C，核對兩端的配對碼並依 macOS 提示授權。Mac 安裝包內含音訊元件。
 
@@ -105,7 +105,7 @@ xcrun swiftc -swift-version 6 macOSHost/Host/MacBookLayout.swift CompanionTests/
 ./dist/layout-tests
 ```
 
-**已驗證**。Mac 通用安裝包與 iPadOS 裝置版編譯及封裝檢查、iPadOS 模擬器版編譯、190 項 Swift 單元測試、MacBook 與 Mac mini／XREAL 佈局模擬，以及立體聲與單聲道的離線音訊測試。
+**0.2.1 已驗證**。195 項 Swift 單元測試、Mac 通用預覽套件與 iPadOS 裝置版的編譯及封裝檢查。Mac 預覽包未公證；iPad 測試產物未簽署。
 
 **待實機驗證**。此版本在不同 iPad 上的實體 USB 配對、MacBook 外放和輸入、Mac mini 無螢幕冷啟動及 XREAL 拔插接手。120 FPS 是協商上限，接收器統計屬軟體量測。模擬器只供編譯檢查，實體 iPad 才能取得 Metal 畫面呈現回呼。面板實際更新率、HDR 亮度及聲音延遲仍需量測。Mac 虛擬螢幕使用執行時取得的 `CGVirtualDisplay` 私有 API，支援狀況會隨系統版本而異。
 

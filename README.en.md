@@ -1,4 +1,4 @@
-# AutoSidecar Companion 0.2.0
+# AutoSidecar Companion 0.2.1 · Developer preview
 
 [繁體中文](README.md) · English
 
@@ -7,8 +7,8 @@ The Mac app and iPad receiver support Traditional Chinese and English and follow
 **Turn your iPad into a wired extended display for your Mac. A single USB-C data cable carries the desktop and audio.**
 
 - **Mac audio through your iPad.** Streams uncompressed 48 kHz stereo PCM over USB. Listen through the iPad speakers or your selected headphones, and adjust volume in macOS.
-- **Native Retina resolution and up to 120 FPS.** Adapts to the iPad’s display and negotiates high refresh rates on ProMotion models. A 60 Hz compatibility mode is available.
-- **HDR10 support.** Requires macOS 26 or later with compatible capture and encoding, plus an HDR-capable iPad. The stream falls back to SDR when HDR is unavailable.
+- **Adaptive display settings.** Uses the connected iPad’s built-in raster, orientation, and reported refresh capability, up to 120 Hz. Low Power Mode or serious thermal pressure caps it at 60 Hz. Repeated transport drops can lower a high-refresh session to 60 Hz; reconnect to retry high refresh.
+- **Automatic color.** Uses HDR10 when both ends are eligible, SDR Display P3 when a current receiver reports a wide-gamut panel, otherwise sRGB. Choosing a gamut is not physical display calibration.
 
 **Use the keyboard and mouse connected to your Mac for the high-refresh desktop.** Touchscreen control at high refresh still needs testing on physical devices in the public Companion build.
 
@@ -16,7 +16,7 @@ The Mac app and iPad receiver support Traditional Chinese and English and follow
 
 [Download AutoSidecar Companion source (ZIP)](https://github.com/azx4121/AutoSidecar-Companion/archive/main.zip)
 
-**The developer preview is available as source.** Follow the steps below to build the Mac installer and install the receiver directly on your iPad from Xcode.
+**This is a source developer preview, not a ready-to-install public release.** Update both apps for SDR wide-gamut negotiation. Older receivers still negotiate native size and compatible color. Sign your own receiver in Xcode; personal-device profiles are not distributed.
 
 **Planned release setup.** Open the Mac installer → scan the setup QR code with the iPad camera and open the installed receiver → plug in USB-C, check the pairing codes, and approve the macOS permission prompts. The Mac installer includes the audio component. Public distribution and first-time setup testing on physical devices are pending.
 
@@ -105,7 +105,7 @@ xcrun swiftc -swift-version 6 macOSHost/Host/MacBookLayout.swift CompanionTests/
 ./dist/layout-tests
 ```
 
-**Verified** in this preview: the universal Mac package and the iPad device and simulator builds, packaging checks, 190 Swift unit tests, simulated MacBook and Mac mini/XREAL display layouts, and offline stereo and mono audio tests.
+**Verified for 0.2.1:** 195 Swift unit tests, the universal Mac preview package, and an iPadOS device build and packaging checks. The Mac package is not notarized and the iPad test build is unsigned.
 
 **Still to test on physical devices:** USB pairing across iPad models, MacBook input and iPad audio playback, headless Mac mini cold starts, and XREAL handover on disconnect. The negotiated 120 FPS ceiling and receiver counts are software metrics. Measuring the panel refresh rate, HDR brightness, and audio latency requires hardware tests. Metal presentation callbacks are available on physical iPads. The Mac virtual display uses the private `CGVirtualDisplay` API at runtime, and compatibility may vary across macOS versions.
 

@@ -114,12 +114,12 @@ final class DisplayLayerSink: VideoSink, @unchecked Sendable {
 final class SwitchableSink: VideoSink, @unchecked Sendable {
     private let lock = NSLock()
     private let standard: DisplayLayerSink
-    private let metal: VideoSink?
+    private let metal: MetalVideoRenderer?
     private var prefersMetal = false
     private var hdr10 = false
     private var switched = false
 
-    init(standard: DisplayLayerSink, metal: VideoSink?) {
+    init(standard: DisplayLayerSink, metal: MetalVideoRenderer?) {
         self.standard = standard
         self.metal = metal
     }
@@ -148,12 +148,14 @@ final class SwitchableSink: VideoSink, @unchecked Sendable {
         }
     }
 
+    func selectDisplayP3(_ enabled: Bool) { metal?.setDisplayP3(enabled) }
+
     private var useMetal: Bool { prefersMetal && !hdr10 } // with lock held
 
     /// True once after a switch: the session restarts decoding at a keyframe.
     func takeSwitch() -> Bool { lock.withLock { defer { switched = false }; return switched } }
 
-    private var current: VideoSink { lock.withLock { useMetal ? (metal ?? standard) : standard } }
+    private var current: VideoSink { lock.withLock { if useMetal, let metal { return metal }; return standard } }
     var isFailed: Bool { current.isFailed }
     var needsFlush: Bool { current.needsFlush }
     var failureDescription: String? { current.failureDescription }
@@ -280,6 +282,17 @@ final class MetalVideoRenderer: VideoSink, @unchecked Sendable {
         layer.maximumDrawableCount = 3 // 2 starved to 30 fps when composition held a buffer longer (D-042)
         layer.isOpaque = true
         layer.backgroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+    }
+
+    // Colour transforms are applied by Core Animation from the layer's tagged
+    // primaries. The shader's BT.709 YCbCr matrix is used for both SDR modes.
+    private var displayP3 = false // presentQueue only
+    func setDisplayP3(_ enabled: Bool) {
+        presentQueue.async { [self] in
+            guard displayP3 != enabled else { return }
+            displayP3 = enabled
+            layer.colorspace = CGColorSpace(name: enabled ? CGColorSpace.displayP3 : CGColorSpace.sRGB)
+        }
     }
 
     /// Main thread: match the layer to the view.

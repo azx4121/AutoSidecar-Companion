@@ -93,9 +93,8 @@ final class HostController: @unchecked Sendable {
         /// Diagnostics (D-036): run at this rate even above the iPad's own
         /// maximum, to test the high-refresh path on a 60 Hz iPad.
         var forceRefresh: Int?
-        /// sRGB by default (BUG-033): the iPad renders P3-tagged frames as if
-        /// sRGB (measured 29 % less saturation). `--color p3` stays experimental.
-        var displayP3 = false
+        /// Auto-select SDR gamut unless the user explicitly requests sRGB.
+        var explicitSRGB = false
         /// Experimental HDR10 capture and playback with a capable peer.
         var hdr10 = false
         /// Chroma path (BUG-034, D-022): hybrid by default (user test: smooth
@@ -323,6 +322,7 @@ final class HostController: @unchecked Sendable {
         UserDefaults.standard.set(follow, forKey: Self.refreshKey)
         guard changed else { return }
         videoQueue.async { [self] in
+            transportRefreshCeiling = nil
             do { try restartVideo() } catch {
                 Log.warn("refresh change failed: \(error)")
                 queue.async { [self] in socket?.close("refresh change failed: \(error)") }
@@ -601,6 +601,7 @@ final class HostController: @unchecked Sendable {
 
     /// A capture stopped while the displays slept; restart it on wake.
     private var captureRestartPending = false
+    private var transportRefreshCeiling: Int? // videoQueue, cleared on a new peer session
 
     /// ScreenCaptureKit stopped. The iPad gets a black frame at once (it must
     /// not keep showing the desktop while the Mac's displays are dark or
@@ -989,7 +990,7 @@ final class HostController: @unchecked Sendable {
             connectionCode.withLock { $0 = nil }
         }
         guard canStartSession else { throw SessionError.closedDuringSetup }
-        videoQueue.sync { videoActivity = HostVideoActivity() }
+        videoQueue.sync { videoActivity = HostVideoActivity(); transportRefreshCeiling = nil }
         socket.start()
 
         // 1. The iPad proves its identity (handshake, D-023).
@@ -1099,39 +1100,38 @@ final class HostController: @unchecked Sendable {
     }
 
     private func startVideo(hello: Hello, socket: FramedSocket, allowHDR: Bool = true,
-                            retryRefresh: Int? = nil) throws {
+                            retryRefresh: Int? = nil, allowDisplayP3: Bool = true) throws {
         guard video == nil, canStartSession, !socket.isClosed else { return }
         let pipeline = VideoPipeline()
         // ProMotion (D-036): follow the iPad (120 Hz on iPad Pro) unless the
         // user chose 60 Hz or the command line fixed a rate.
         let cap = options.forceRefresh ?? options.fpsOverride ?? (refreshFollowsIPad ? 120 : 60)
-        let fps = min(cap, retryRefresh ?? cap, Int(hello.maxRefreshHz))
-        Log.info("refresh: iPad up to \(hello.maxRefreshHz) Hz, \((options.forceRefresh != nil || options.fpsOverride != nil) ? "fixed" : refreshFollowsIPad ? "following the iPad" : "60 Hz chosen") -> \(fps) Hz")
-        let hdrEligible: Bool
-        if #available(macOS 26.0, *) {
-            hdrEligible = options.codec != .h264 && hello.supportsHDR10
-                && hello.codecs.contains(VideoCodec.hevc)
-        } else {
-            hdrEligible = false
-        }
-        let hdr = allowHDR && options.hdr10 && hdrEligible
-        if allowHDR, options.hdr10, !hdr {
-            Log.info("HDR10 unavailable for this peer or host configuration; using SDR")
-        }
-        func retrySDR(after error: Swift.Error, stage: String) throws {
-            guard hdr || fps > 60 else { throw error }
-            let nextFPS = hdr ? fps : 60
-            Log.warn("\(stage) failed at \(fps) Hz (\(hdr ? "HDR10" : "SDR")): \(error); retrying SDR at \(nextFPS) Hz")
-            try startVideo(hello: hello, socket: socket, allowHDR: false, retryRefresh: nextFPS)
+        let hostHDR: Bool
+        if #available(macOS 26.0, *) { hostHDR = options.hdr10 } else { hostHDR = false }
+        let policy = AdaptiveDisplayPolicy(hello: hello, limit: min(cap, retryRefresh ?? cap, transportRefreshCeiling ?? cap),
+                                           hostHDR: hostHDR, allowHDR: allowHDR,
+                                           allowDisplayP3: allowDisplayP3, explicitSRGB: options.explicitSRGB,
+                                           forcedH264: options.codec == .h264)
+        let fps = policy.refreshHz, hdr = policy.hdr10, p3 = policy.displayP3
+        Log.info("adaptive iPad target: \(hello.pixelWidth)x\(hello.pixelHeight), \(fps) Hz (panel up to \(hello.maxRefreshHz)), \(hdr ? "HDR10" : p3 ? "Display P3 SDR" : "sRGB SDR")")
+        func retrySafer(after error: Swift.Error, stage: String) throws {
+            let next: (rate: Int, wideColor: Bool)
+            if hdr { next = (fps, allowDisplayP3) }
+            else if p3 { next = (fps, false) }
+            else if fps > 60 { next = (60, false) }
+            else { throw error }
+            Log.warn("\(stage) failed at \(fps) Hz: \(error); trying a safer profile at \(next.rate) Hz")
+            try startVideo(hello: hello, socket: socket, allowHDR: false,
+                           retryRefresh: next.rate, allowDisplayP3: next.wideColor)
         }
         var config: StreamConfig
         do {
-            config = try pipeline.display.create(for: hello, refreshHz: Double(fps), wideColor: options.displayP3, hdr10: hdr,
+            config = try pipeline.display.create(for: hello, refreshHz: Double(fps), wideColor: p3, hdr10: hdr,
                                                  space: Self.rememberedSpace(for: sessionDeviceSerial) ?? options.space,
                                                  serialNumber: Self.displaySerial(for: sessionDeviceSerial))
         } catch {
             pipeline.display.destroy()
-            return try retrySDR(after: error, stage: "virtual display creation")
+            return try retrySafer(after: error, stage: "virtual display creation")
         }
         guard let displayID = pipeline.display.displayID else {
             pipeline.display.destroy()
@@ -1180,8 +1180,8 @@ final class HostController: @unchecked Sendable {
             try startEncoding(pipeline)
         } catch {
             stopVideo()
-            guard hdr || error is VideoEncoder.Error else { throw error }
-            return try retrySDR(after: error, stage: "video startup")
+            guard hdr || p3 || error is VideoEncoder.Error else { throw error }
+            return try retrySafer(after: error, stage: "video startup")
         }
         let codec = pipeline.config.codec
         let streamed = pipeline.config
@@ -1226,9 +1226,31 @@ final class HostController: @unchecked Sendable {
         let current = config.hdr10 ? (chroma: ChromaMode.c420, tenBit: true) : effectiveQuality()
         // Diagnostics for stutter: capture cadence vs encoded output.
         let captureMeter = FrameRateMeter(), encodeMeter = FrameRateMeter()
+        let refreshMonitor = OSAllocatedUnfairLock(initialState: RefreshBackpressure(initialDrops: socket.droppedVideoFrames))
+        let canAutoStep = fps > 60 && options.fpsOverride == nil && options.forceRefresh == nil
         let onUnit: @Sendable (AccessUnit, UInt64) -> Void = { [weak self, weak socket] unit, sent in
             guard let self, let socket else { return }
-            if let report = encodeMeter.tick(bytes: unit.annexB.count) { Log.info("video encoded: \(report)") }
+            if let report = encodeMeter.tick(bytes: unit.annexB.count) {
+                Log.info("video encoded: \(report)")
+                if canAutoStep && refreshMonitor.withLock({
+                    $0.shouldUseSixty(droppedFrames: socket.droppedVideoFrames, encodedFPS: report.fps)
+                }) {
+                    self.videoQueue.async { [weak self, weak socket] in
+                        guard let self, let socket, let active = self.video,
+                              active.socket === socket, active.fps == fps, !socket.isClosed,
+                              let adaptivePeer = active.hello else { return }
+                        Log.warn("sustained transport drops at \(fps) Hz; trying 60 Hz")
+                        self.transportRefreshCeiling = 60
+                        self.stopVideo()
+                        do {
+                            try self.startVideo(hello: adaptivePeer, socket: socket, allowHDR: config.hdr10,
+                                                retryRefresh: 60, allowDisplayP3: config.displayP3 || config.hdr10)
+                        } catch {
+                            self.queue.async { socket.close("refresh fallback failed: \(error)") }
+                        }
+                    }
+                }
+            }
             if socket.sendVideo(unit.annexB, isKeyframe: unit.isKeyframe, timestampNanos: sent) == .needKeyframe {
                 self.queue.async { self.encoder?.requestKeyframe() }
             }
@@ -1239,14 +1261,14 @@ final class HostController: @unchecked Sendable {
         do {
             encoder = try VideoEncoder(codec: codec, width: Int(config.pixelWidth), height: Int(config.pixelHeight),
                                        fps: fps, bitrateMbps: options.bitrateMbps,
-                                       displayP3: options.displayP3, chroma: current.chroma,
+                                       displayP3: config.displayP3, chroma: current.chroma,
                                        tenBit: current.tenBit, hdr10: config.hdr10, cursorInVideo: !localCursor, onUnit: onUnit)
         } catch where codec == .hevc && !config.hdr10 {
             Log.warn("HEVC encoder unavailable (\(error)); falling back to H.264")
             codec = .h264
             encoder = try VideoEncoder(codec: codec, width: Int(config.pixelWidth), height: Int(config.pixelHeight),
                                        fps: fps, bitrateMbps: options.bitrateMbps,
-                                       displayP3: options.displayP3, chroma: current.chroma,
+                                       displayP3: config.displayP3, chroma: current.chroma,
                                        tenBit: current.tenBit, cursorInVideo: !localCursor, onUnit: onUnit)
         }
         pipeline.config.codec = codec
@@ -1262,7 +1284,7 @@ final class HostController: @unchecked Sendable {
                      "encode \(config.pixelWidth)x\(config.pixelHeight) with the area-filter downscale")
         }
         try pipeline.capture.start(displayID: pipeline.captureID, pixelWidth: Int(captureSize.width),
-                                   pixelHeight: Int(captureSize.height), fps: fps, displayP3: options.displayP3,
+                                   pixelHeight: Int(captureSize.height), fps: fps, displayP3: config.displayP3,
                                    bgra: encoder.wantsBGRA, hdr10: config.hdr10, showsCursor: !localCursor,
                                    onFrame: { buffer, time, dirty, deliveredAt in
                                        if let report = captureMeter.tick() { Log.info("video captured: \(report)") }

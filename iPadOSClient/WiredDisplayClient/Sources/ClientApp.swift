@@ -78,7 +78,8 @@ final class AppModel {
                 MainActor.assumeIsolated { self?.reportBrightness() }
             }
             let changes: [Notification.Name] = [
-                .NSProcessInfoPowerStateDidChange, AVPlayer.eligibleForHDRPlaybackDidChangeNotification,
+                .NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification,
+                AVPlayer.eligibleForHDRPlaybackDidChangeNotification,
                 UIScreen.modeDidChangeNotification, UIScreen.referenceDisplayModeStatusDidChangeNotification
             ]
             for change in changes {
@@ -193,17 +194,20 @@ final class AppModel {
         let orientation = scene.effectiveGeometry.interfaceOrientation
         let portrait = orientation == .unknown ? screen.bounds.height > screen.bounds.width : orientation.isPortrait
         let hevc = VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)
+        let thermal = ProcessInfo.processInfo.thermalState
         guard let panel = ReceiverPanel(model: Self.modelIdentifier(), builtIn: screen === UIScreen.main,
                                        nativeSize: screen.nativeBounds.size, displayScale: screen.scale,
                                        portrait: portrait, maximumFPS: screen.maximumFramesPerSecond,
                                        lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, hevc: hevc,
-                                       hdrPlayback: AVPlayer.eligibleForHDRPlayback, headroom: screen.potentialEDRHeadroom)
+                                       hdrPlayback: AVPlayer.eligibleForHDRPlayback, headroom: screen.potentialEDRHeadroom,
+                                       wideGamut: videoView.traitCollection.displayGamut == .P3,
+                                       thermalLimited: thermal == .serious || thermal == .critical)
         else { return nil }
         return Hello(role: .client, deviceName: UIDevice.current.name,
                      pixelWidth: panel.width, pixelHeight: panel.height, scale: panel.scale,
                      maxRefreshHz: panel.maxRefreshHz, codecs: hevc ? [.h264, .hevc] : [.h264],
                      pixelsPerInch: Self.pixelsPerInch(), supportsFloat32Speaker: true,
-                     supportsHDR10: panel.supportsHDR10)
+                     supportsHDR10: panel.supportsHDR10, supportsDisplayP3: panel.supportsDisplayP3)
     }
 
     static func builtInPanelSize(on screen: UIScreen) -> CGSize? {

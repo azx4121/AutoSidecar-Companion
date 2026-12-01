@@ -60,6 +60,8 @@ public struct Hello: Sendable, Equatable {
     public var supportsFloat32Speaker: Bool
     /// The client can render an HEVC Main 10 PQ stream as HDR.
     public var supportsHDR10: Bool
+    /// Receiver can correctly present SDR Display P3 (unknown or legacy is false).
+    public var supportsDisplayP3: Bool
     /// The Mac can hand the desktop to Apple's wireless Sidecar session.
     public var supportsWirelessSidecar: Bool
     /// Panel pixel density (pixels per inch); 0 = unknown. The host derives
@@ -69,7 +71,7 @@ public struct Hello: Sendable, Equatable {
     public init(protocolVersion: UInt16 = SessionConstants.protocolVersion, role: PeerRole, deviceName: String,
                 pixelWidth: UInt32, pixelHeight: UInt32, scale: UInt8, maxRefreshHz: UInt16, codecs: CodecSet,
                 pixelsPerInch: UInt16 = 0, supportsFloat32Speaker: Bool = false, supportsHDR10: Bool = false,
-                supportsWirelessSidecar: Bool = false) {
+                supportsWirelessSidecar: Bool = false, supportsDisplayP3: Bool = false) {
         self.protocolVersion = protocolVersion
         self.role = role
         self.deviceName = deviceName
@@ -81,6 +83,7 @@ public struct Hello: Sendable, Equatable {
         self.pixelsPerInch = pixelsPerInch
         self.supportsFloat32Speaker = supportsFloat32Speaker
         self.supportsHDR10 = supportsHDR10
+        self.supportsDisplayP3 = supportsDisplayP3
         self.supportsWirelessSidecar = supportsWirelessSidecar
     }
 }
@@ -94,9 +97,10 @@ public struct StreamConfig: Sendable, Equatable {
     public var refreshHz: UInt16
     public var codec: VideoCodec
     public var hdr10: Bool
+    public var displayP3: Bool
 
     public init(pixelWidth: UInt32, pixelHeight: UInt32, pointWidth: UInt32, pointHeight: UInt32,
-                refreshHz: UInt16, codec: VideoCodec, hdr10: Bool = false) {
+                refreshHz: UInt16, codec: VideoCodec, hdr10: Bool = false, displayP3: Bool = false) {
         self.pixelWidth = pixelWidth
         self.pixelHeight = pixelHeight
         self.pointWidth = pointWidth
@@ -104,6 +108,7 @@ public struct StreamConfig: Sendable, Equatable {
         self.refreshHz = refreshHz
         self.codec = codec
         self.hdr10 = hdr10
+        self.displayP3 = displayP3
     }
 }
 
@@ -327,8 +332,10 @@ public enum SessionCodec {
     private static let float32SpeakerCapability: UInt8 = 0x80
     private static let hdr10Capability: UInt8 = 0x40
     private static let wirelessSidecarCapability: UInt8 = 0x20
-    private static let capabilityBits = float32SpeakerCapability | hdr10Capability | wirelessSidecarCapability
+    private static let displayP3Capability: UInt8 = 0x10
+    private static let capabilityBits = float32SpeakerCapability | hdr10Capability | wirelessSidecarCapability | displayP3Capability
     private static let hdr10Stream: UInt8 = 0x80
+    private static let displayP3Stream: UInt8 = 0x40
     private enum ControlTag: UInt8 {
         case hello = 1, streamConfig, requestKeyframe, ping, pong, bye, audioRoute, videoActive, authHello, authProof, decodeFailed, brightness, cursor, cursorImage, panelSize, switchToWirelessSidecar
     }
@@ -360,6 +367,7 @@ public enum SessionCodec {
             var capabilities = hello.codecs.rawValue & ~capabilityBits
             if hello.supportsFloat32Speaker { capabilities |= float32SpeakerCapability }
             if hello.supportsHDR10 { capabilities |= hdr10Capability }
+            if hello.supportsDisplayP3 { capabilities |= displayP3Capability }
             if hello.supportsWirelessSidecar { capabilities |= wirelessSidecarCapability }
             writer.u8(capabilities)
             writer.u16(hello.pixelsPerInch)
@@ -370,7 +378,8 @@ public enum SessionCodec {
             writer.u32(config.pointWidth)
             writer.u32(config.pointHeight)
             writer.u16(config.refreshHz)
-            writer.u8(config.codec.rawValue | (config.hdr10 ? hdr10Stream : 0))
+            writer.u8(config.codec.rawValue | (config.hdr10 ? hdr10Stream : 0)
+                      | (config.displayP3 ? displayP3Stream : 0))
         case .requestKeyframe:
             writer.u8(ControlTag.requestKeyframe.rawValue)
         case .ping(let value):
@@ -454,18 +463,21 @@ public enum SessionCodec {
                                    pixelsPerInch: ppi,
                                    supportsFloat32Speaker: capabilities & float32SpeakerCapability != 0,
                                    supportsHDR10: capabilities & hdr10Capability != 0,
-                                   supportsWirelessSidecar: capabilities & wirelessSidecarCapability != 0))
+                                   supportsWirelessSidecar: capabilities & wirelessSidecarCapability != 0,
+                                   supportsDisplayP3: capabilities & displayP3Capability != 0))
         case .streamConfig:
             let pixelWidth = try reader.u32(), pixelHeight = try reader.u32()
             let pointWidth = try reader.u32(), pointHeight = try reader.u32()
             let refreshHz = try reader.u16()
             let streamFormat = try reader.u8()
-            let videoCodec = try codec(streamFormat & ~hdr10Stream)
+            let videoCodec = try codec(streamFormat & ~(hdr10Stream | displayP3Stream))
             let hdr10 = streamFormat & hdr10Stream != 0
+            let displayP3 = streamFormat & displayP3Stream != 0
+            guard !(hdr10 && displayP3) else { throw WireError.invalidValue("HDR10 and SDR P3 are mutually exclusive") }
             guard !hdr10 || videoCodec == .hevc else { throw WireError.invalidValue("HDR10 requires HEVC") }
             let config = StreamConfig(pixelWidth: pixelWidth, pixelHeight: pixelHeight,
                                       pointWidth: pointWidth, pointHeight: pointHeight, refreshHz: refreshHz,
-                                      codec: videoCodec, hdr10: hdr10)
+                                      codec: videoCodec, hdr10: hdr10, displayP3: displayP3)
             guard (1...16384).contains(config.pixelWidth), (1...16384).contains(config.pixelHeight),
                   (1...16384).contains(config.pointWidth), (1...16384).contains(config.pointHeight),
                   (1...240).contains(config.refreshHz) else {
