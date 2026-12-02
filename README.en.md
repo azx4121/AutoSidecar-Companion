@@ -84,6 +84,8 @@ To have the Mac check automatically on each USB connection, run this once:
 
 Keep the source folder in place, stay signed in to macOS, and keep Xcode ready to sign for the same team and bundle identifier. After a new USB connection, the tool waits for the trusted iPad to be unlocked. It asks Xcode to sign when the recorded expiry is within 24 hours or unknown. If a known expiry stays the same, it keeps the installed app and checks on the next connection. Run `/usr/bin/python3 scripts/renew-receiver.py --disable-auto` to turn it off.
 
+**If the iPad stays plugged in across the 24-hour threshold.** The public USB watcher queues a check when it detects a new connection. If the previous check found more than 24 hours left, keeping the iPad connected as the remaining time drops below that threshold will not trigger another check. Unlock the iPad, unplug the USB data cable, wait a few seconds and reconnect it. Once the check finishes, run `/usr/bin/python3 scripts/renew-receiver.py --check` from the repository root to see the recorded expiry. Confirm that the date is later than the previous one.
+
 On the tested MacBook Pro, reconnecting over USB ran the check and kept a still-valid installation. A complete unattended renewal near expiry, including a later expiry and successful installation, still needs verification on that Mac. Device unlock, trust and signing prompts require user approval when they appear.
 
 ## Display, audio, and connection
