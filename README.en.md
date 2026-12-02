@@ -7,16 +7,16 @@ The Mac app and iPad receiver support Traditional Chinese and English and follow
 **Turn your iPad into a wired extended display for your Mac. A single USB-C data cable carries the desktop and audio.**
 
 - **Mac audio through your iPad.** Streams uncompressed 48 kHz stereo PCM over USB. Listen through the iPad speakers or your selected headphones, and adjust volume in macOS.
-- **Adaptive display settings.** Uses the connected iPad’s built-in raster, orientation, and reported refresh capability, up to 120 Hz. Low Power Mode or serious thermal pressure caps it at 60 Hz. Repeated transport drops can lower a high-refresh session to 60 Hz; reconnect to retry high refresh.
+- **Adaptive display settings.** The receiver uses the iPad’s built-in panel dimensions, orientation and reported refresh rate to negotiate up to 120 Hz. Low Power Mode or serious thermal pressure caps the rate at 60 Hz.
 - **Automatic color.** Uses HDR10 when both ends are eligible, SDR Display P3 when a current receiver reports a wide-gamut panel, otherwise sRGB. Choosing a gamut is not physical display calibration.
 
 **Use the keyboard and mouse connected to your Mac for the high-refresh desktop.** Touchscreen control at high refresh still needs testing on physical devices in the public Companion build.
 
 ## Downloads
 
-[Download AutoSidecar Companion source (ZIP)](https://github.com/azx4121/AutoSidecar-Companion/archive/main.zip)
+[Download source from main (ZIP)](https://github.com/azx4121/AutoSidecar-Companion/archive/refs/heads/main.zip)
 
-**This is a source developer preview, not a ready-to-install public release.** Update both apps for SDR wide-gamut negotiation. Older receivers still negotiate native size and compatible color. Sign your own receiver in Xcode; personal-device profiles are not distributed.
+**0.2.1 is a source developer preview. A public beta installer still needs qualification.** Sign the receiver with your own Xcode account. To try a change under review, select its branch on GitHub and choose **Code → Download ZIP**. Update both apps for wide-gamut SDR negotiation. Older receivers can still negotiate native size and compatible color.
 
 **Planned release setup.** Open the Mac installer → scan the setup QR code with the iPad camera and open the installed receiver → plug in USB-C, check the pairing codes, and approve the macOS permission prompts. The Mac installer includes the audio component. Public distribution and first-time setup testing on physical devices are pending.
 
@@ -65,6 +65,13 @@ The Mac build includes both Apple silicon and Intel binaries by default. Pass `-
 4. **Permissions.** In **System Settings → Privacy & Security** on the Mac, allow screen recording. To hear Mac audio on the iPad, grant microphone access to the Mac app so it can read the virtual audio device. To test iPad input, enable input in the Mac app and grant Accessibility access. Reopen the app if macOS asks. The iPad microphone starts disabled. [Screen recording access](https://support.apple.com/guide/mac-help/mchld6aa7d23/mac) · [Microphone access](https://support.apple.com/guide/mac-help/mchla1b1e1fe/mac)
 5. **Daily use.** While signed in to macOS, open the iPad receiver and plug in the cable. Paired devices will try to reconnect. Turn on **Mac audio on this iPad** in the receiver and adjust the **iPad Speaker** volume in the Mac’s Sound settings. Pairing and streaming start after a macOS user signs in.
 
+### Recover the wired connection after login or restart
+
+1. Sign in to the Mac, unlock the iPad and open the receiver. On the wired waiting screen, tap **Connect (USB-C)** to listen for the Mac again with the existing pairing. In Wi-Fi mode, choose **Use a wired desktop (USB-C)** first. The manual retry button was added after the [0.2.1 preview commit](https://github.com/azx4121/AutoSidecar-Companion/commit/475ef87a2cba3af5d1d394d4ee308b79d4c84079).
+2. If the iPad stayed plugged in during a Mac restart and the Mac still cannot see it, the wired waiting screen suggests reconnecting the data cable after about 20 seconds. The tested setup also has a separate Mac helper that retries an unanswered receiver launch once and can wait for manual connection. The public receiver button retries the iPad side only.
+
+iPadOS retains its system gestures and app switching. For Mission Control or Spaces on the Mac, use **Control–↑** or **Control–←/→**. Confirm the initial system trust prompt and Companion pairing separately. Reconnecting reuses existing trust. Clearing trust or changing the pairing identity requires confirmation again.
+
 ## Free signing and USB renewal
 
 The iPad receiver's provisioning profile lasts **seven days** when installed with Xcode's free Personal Team. Finish the first installation and pairing in Xcode, then connect and unlock the iPad and open `續簽 iPad 接收器.command` in the repository on the Mac to check or renew manually. [Apple developer accounts](https://developer.apple.com/help/account/basics/about-your-developer-account)
@@ -75,13 +82,19 @@ To have the Mac check automatically on each USB connection, run this once:
 /usr/bin/python3 scripts/renew-receiver.py --enable-auto --launch-url autosidecar-companion://usb
 ```
 
-Keep the source folder in place and stay signed in to Xcode. After Mac login, the agent waits for a fresh USB connection and an unlocked iPad. It asks Xcode for a signed build when less than 24 hours remain or when it has no expiry on record. It updates the existing app using the same team and bundle identifier to preserve app data and pairing. If Apple returns the same expiry, the current app stays installed and the next USB connection checks again. Run `/usr/bin/python3 scripts/renew-receiver.py --disable-auto` to turn off automatic renewal.
+Keep the source folder in place, stay signed in to macOS, and keep Xcode ready to sign for the same team and bundle identifier. After a new USB connection, the tool waits for the trusted iPad to be unlocked. It asks Xcode to sign when the recorded expiry is within 24 hours or unknown. If a known expiry stays the same, it keeps the installed app and checks on the next connection. Run `/usr/bin/python3 scripts/renew-receiver.py --disable-auto` to turn it off.
+
+**If the iPad stays plugged in across the 24-hour threshold.** The public USB watcher queues a check when it detects a new connection. If the previous check found more than 24 hours left, keeping the iPad connected as the remaining time drops below that threshold will not trigger another check. Unlock the iPad, unplug the USB data cable, wait a few seconds and reconnect it. Once the check finishes, run `/usr/bin/python3 scripts/renew-receiver.py --check` from the repository root to see the recorded expiry. Confirm that the date is later than the previous one.
+
+On the tested MacBook Pro, reconnecting over USB ran the check and kept a still-valid installation. A complete unattended renewal near expiry, including a later expiry and successful installation, still needs verification on that Mac. Device unlock, trust and signing prompts require user approval when they appear.
 
 ## Display, audio, and connection
 
-- The host negotiates resolution, scale, and refresh rate based on the iPad’s built-in display. It waits for the receiver to report display information and negotiates up to 120 FPS. The reported display limit, Low Power Mode, or the optional 60 Hz compatibility setting can lower the ceiling. If high refresh or HDR fails to start, the host retries in stages and can fall back to 60 Hz SDR at the same resolution.
-- USB is the default. Audio uses 48 kHz stereo PCM. The iPad’s selected output determines the playback sample rate and channel count. On disconnect, Companion attempts to release the virtual display and restore any Mac audio output it changed.
-- **Wi-Fi is experimental.** Pair over USB and put both devices on the same local network. Enable Wi-Fi in the iPad receiver and grant Local Network access if prompted. Quit the USB host on the Mac and start the LAN host with `open -a "AutoSidecar Companion" --args --lan-interface en0`. Replace `en0` with the interface connected to that network. The iPad can discover the host through Bonjour or use the network address remembered from a USB session, then verify the paired key. Automatic reconnection without USB, input, and sustained audio still need testing on physical devices.
+- **Display roles.** On the tested headless Mac mini, signing in lets the setup automatically use the iPad as the main display and route Mac audio to it. With the MacBook Pro’s built-in display active, the iPad extends the desktop and the existing main display stays in place. The receiver’s audio setting and the selected Mac output determine where audio plays.
+- **Display negotiation.** The receiver reports panel pixels, scale, orientation and refresh rate. Known models supply pixel density. Without it the host estimates the virtual display’s physical dimensions at 264 ppi. One USB session with a 12.9-inch M2 iPad Pro negotiated **2732 × 2048, 120 Hz and HDR**. Sustained frame delivery, physical panel refresh and HDR luminance each need a separate measurement. Other iPads negotiate HDR10, Display P3 SDR or sRGB according to their capabilities, with a fallback to 60 Hz SDR when needed.
+- **60 Hz fallback on transport drops (public developer preview).** The host enables this fallback only when the negotiated rate is above 60 Hz and neither the frame rate nor the refresh rate was set manually. It tries to restart the stream at 60 Hz when two consecutive reporting intervals each record at least 8 newly dropped video frames in transport and an encoding rate of at least 30 fps. Reconnecting allows a fresh high-refresh negotiation. This behavior applies to the public preview. Custom deployments that have removed the 60 Hz mode retain their own settings.
+- **MacBook and iPad speakers together.** An additional USB audio service played through the built-in speakers and the iPad on one tested MacBook Pro. The user accepted that setup for daily use and confirmed the Mac’s volume and mute keys controlled both outputs. The public preview streams 48 kHz stereo PCM to the iPad. Dual output requires the separate service. A replacement USB-C data cable carried a healthy connection. The difference in speaker timing after that swap was not measured.
+- **Wi-Fi is experimental.** Pair over USB and put both devices on the same local network. Enable Wi-Fi in the iPad receiver and grant Local Network access if prompted. Quit the USB host on the Mac and start the LAN host with `open -a "AutoSidecar Companion" --args --lan-interface en0`. Replace `en0` with the interface connected to that network. The receiver verifies the paired key after finding the Mac. Wireless reconnection, input and sustained audio still need hardware testing. The daily dual-speaker result applies to USB.
 
 ## Mac interface preview
 
@@ -107,7 +120,7 @@ xcrun swiftc -swift-version 6 macOSHost/Host/MacBookLayout.swift CompanionTests/
 
 **Verified for 0.2.1:** 195 Swift unit tests, the universal Mac preview package, and an iPadOS device build and packaging checks. The Mac package is not notarized and the iPad test build is unsigned.
 
-**Still to test on physical devices:** USB pairing across iPad models, MacBook input and iPad audio playback, headless Mac mini cold starts, and XREAL handover on disconnect. The negotiated 120 FPS ceiling and receiver counts are software metrics. Measuring the panel refresh rate, HDR brightness, and audio latency requires hardware tests. Metal presentation callbacks are available on physical iPads. The Mac virtual display uses the private `CGVirtualDisplay` API at runtime, and compatibility may vary across macOS versions.
+**Still to test on physical devices.** The public build needs first-pairing coverage across iPad models, input and audio playback checks, headless Mac mini cold starts and XREAL handover on disconnect. Receiver statistics are software measurements. Metal presentation callbacks require a physical iPad. The Mac virtual display uses the private `CGVirtualDisplay` API at runtime, and compatibility may vary across macOS versions.
 
 ## Signing and license
 

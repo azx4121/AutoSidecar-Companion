@@ -7,16 +7,16 @@ Mac 主程式與 iPad 接收器皆支援繁體中文與英文，並依各自的�
 **用一條 USB-C 資料線，把 iPad 變成 Mac 的有線延伸螢幕，畫面和聲音一起傳。**
 
 - **Mac 音效從 iPad 播放**。透過 USB 傳送 48 kHz 雙聲道無壓縮 PCM，從 iPad 喇叭或所選的耳機播放，音量可在 macOS 調整。
-- **依接上的 iPad 自動配對畫面**。以內建面板像素、橫直方向、系統回報的更新率為準，最高協商 120 Hz。低耗電或過熱時上限為 60 Hz；連續兩個區間觀察到傳輸丟幀時，高刷自動降為 60 Hz，可重新連線重試高刷。
+- **依 iPad 調整畫面**。依內建面板像素、方向與系統回報的更新率協商，最高 120 Hz。低耗電或系統回報嚴重熱壓力時，上限為 60 Hz。
 - **自動選擇色彩**。雙端條件足夠時使用 HDR10；否則，支援廣色域且使用新版接收器的 iPad 使用 Display P3 SDR，其餘使用 sRGB。選色域不等於替實體面板做色彩校正。
 
 **高刷桌面請使用連到 Mac 的鍵盤與滑鼠。** 公開版 Companion 的高刷觸控仍待實機驗收。
 
 ## 下載
 
-[下載 AutoSidecar Companion 原始碼（ZIP）](https://github.com/azx4121/AutoSidecar-Companion/archive/main.zip)
+[下載 main 分支原始碼（ZIP）](https://github.com/azx4121/AutoSidecar-Companion/archive/refs/heads/main.zip)
 
-**目前提供原始碼開發預覽，不是可直接安裝的正式版。** 請更新 Mac 主機與 iPad 接收器才能使用新的 SDR 廣色域協商；舊接收器仍可使用原本的原生尺寸與相容色彩。接收器請由自己的 Xcode 帳號簽署；個人裝置的免費描述檔不對外發佈。
+**目前提供 0.2.1 原始碼開發預覽，公開 Beta 安裝包仍待驗收。** 請以自己的 Xcode 帳號簽署接收器。若要試用審查中的改動，請在 GitHub 選取對應分支，再選 **Code → Download ZIP**。廣色域 SDR 協商需要更新兩端，舊接收器仍可協商原生尺寸與相容色彩。
 
 **正式版安裝流程（待發行與實機驗證）**。雙擊 Mac 安裝包 → 用 iPad 相機掃描 Mac 設定畫面的 QR 碼，安裝並開啟接收器 → 插上 USB-C，核對兩端的配對碼並依 macOS 提示授權。Mac 安裝包內含音訊元件。
 
@@ -65,6 +65,13 @@ Mac 建置預設包含 Apple 晶片與 Intel 架構，僅需 Apple 晶片時可�
 4. **提供所需權限**。在 Mac 的「系統設定 → 隱私權與安全性」允許螢幕錄製。要在 iPad 播放 Mac 聲音時，也要允許 Mac App 使用「麥克風」權限讀取虛擬音訊裝置。若要測試 iPad 輸入功能，請勾選允許輸入並核准「輔助使用」。依系統提示重新開啟 App。iPad 麥克風預設關閉。[Apple 螢幕錄製](https://support.apple.com/zh-tw/guide/mac-help/mchld6aa7d23/mac) · [Apple 麥克風權限](https://support.apple.com/zh-tw/guide/mac-help/mchla1b1e1fe/mac)
 5. **日常使用**。在 Mac 登入後，維持 iPad 接收器在前景再插線，已配對的裝置會嘗試重連。若 iPad 的接收器已關閉，先解鎖並開啟 App。要播放 Mac 聲音，在接收器啟用「在這部 iPad 播放 Mac 音訊」，並從 Mac 的「聲音」設定調整「iPad Speaker」音量。配對和串流從 macOS 使用者登入後開始。
 
+### 登入或重新開機後恢復有線連線
+
+1. 登入 Mac、解鎖 iPad 並開啟接收器。若停在有線等待畫面，點 **「連線（USB-C）」**。接收器會保留既有配對，重新等待 Mac 連入。使用 Wi-Fi 時先點 **「改用有線桌面（USB-C）」**。手動重試按鈕是在 0.2.1 預覽之後加入。[查看原始預覽提交](https://github.com/azx4121/AutoSidecar-Companion/commit/475ef87a2cba3af5d1d394d4ee308b79d4c84079)
+2. 如果 Mac 重開機後仍未偵測到原本插著的 iPad，等候畫面約 20 秒會提示拔插 USB-C 資料線。實測配置另有 Mac 端輔助程式，在接收器第一次啟動沒有回應時會重試一次，必要時等待使用者手動連線。公開版接收器的按鈕只重試 iPad 端的連線。
+
+iPadOS 保留系統手勢與 App 切換。需要操作 Mac 的 Mission Control 或切換桌面時，可用 **Control–↑** 或 **Control–←／→**。首次系統信任和 Companion 配對需要分別確認。重新連線沿用既有信任，清除信任或更換配對身分後需要重新確認。
+
 ## 免費簽署與 USB 自動續簽
 
 使用 Xcode 免費 Personal Team 安裝的 **iPad 接收器簽署有效 7 天**。首次用 Xcode 安裝並配對後，接上並解鎖 iPad，在 Mac 雙擊專案根目錄的「續簽 iPad 接收器.command」即可手動檢查與續簽。[Apple 開發者帳號說明](https://developer.apple.com/help/account/basics/about-your-developer-account)
@@ -75,13 +82,19 @@ Mac 建置預設包含 Apple 晶片與 Intel 架構，僅需 Apple 晶片時可�
 /usr/bin/python3 scripts/renew-receiver.py --enable-auto --launch-url autosidecar-companion://usb
 ```
 
-保持原始碼資料夾在原位，並讓 Xcode 維持登入。Mac 登入後會偵測下一次 USB 插線、等候 iPad 解鎖，並在已知簽署剩不到 24 小時或尚無期限紀錄時詢問 Xcode。取得新簽署後會以同一個團隊和 App 識別碼覆蓋安裝，保留 App 資料和配對。若 Apple 仍回傳原期限，工具會先保留既有安裝，下次插線再檢查。用 `/usr/bin/python3 scripts/renew-receiver.py --disable-auto` 可停用。
+保持原始碼資料夾在原位，讓 Mac 使用者保持登入，並讓 Xcode 可替同一團隊和 App 識別碼簽署。偵測到新的 USB 插線後，工具會等待已信任的 iPad 解鎖。若已知期限剩 24 小時以內，或尚無期限紀錄，才向 Xcode 要求簽署。已知期限沒有延長時，工具會保留原安裝，等下次插線再檢查。可用 `/usr/bin/python3 scripts/renew-receiver.py --disable-auto` 停用。
+
+**持續插線跨入最後 24 小時**。公開版續簽程式只在偵測到新插線時排入檢查。若上次檢查時簽署還有超過 24 小時，持續插著 iPad 到剩下 24 小時以內，不會再觸發一次。請解鎖 iPad，拔下 USB 資料線，等幾秒再接回。等檢查完成後，在專案根目錄執行 `/usr/bin/python3 scripts/renew-receiver.py --check` 查看記錄的到期時間。確認日期比原先晚，才算已延長。
+
+MacBook Pro 上已有插線檢查及沿用有效簽署的紀錄。到期時全程無人操作、取得新期限並成功覆蓋安裝的完整流程，仍待這台 MacBook Pro 驗證。系統若要求解鎖裝置、信任或核准簽署，需要使用者確認。
 
 ## 畫面、聲音與連線
 
-- 主機依 iPad 接收器讀到的面板像素、縮放和更新率協商。高更新率的協商上限是 120 FPS。接收器會等待面板資訊就緒。iPad 回報較低上限、開啟低耗電模式或手選 60 Hz 相容模式時，按對應上限協商。若高刷或 HDR 路徑啟動失敗，主機分階段重試，必要時保留解析度並回到 60 Hz SDR。
-- USB 為預設路徑。音訊串流使用 48 kHz 雙聲道 PCM，實際播出取樣率與聲道依 iPad 的輸出裝置。拔線時會嘗試釋放虛擬顯示器並還原由本程式切換的 Mac 音訊輸出。
-- **Wi-Fi 為開發測試路徑**。先經 USB 配對，兩端使用同一個區域網路。iPad 可在接收器選「使用 Wi-Fi 連線」，並依系統提示啟用區域網路權限。Mac 端先結束原本的 USB 主機，再以 `open -a "AutoSidecar Companion" --args --lan-interface en0` 啟動 LAN 主機。將 `en0` 換成本機連上該區網的介面名稱。iPad 可用 Bonjour 探索，或使用有線會話記住的區網位址再驗證配對金鑰。完全拔線後的自動重連、控制及長時間音訊仍待本版實機驗收。
+- **螢幕角色**。在實測的無螢幕 Mac mini 配置上，Mac 登入後會自動把 iPad 當主螢幕，並將 Mac 聲音送到 iPad。MacBook Pro 內建面板開啟時，iPad 作為延伸螢幕，原有主螢幕保留。接收器的音訊開關與 Mac 選用的輸出裝置決定聲音路徑。
+- **畫面協商**。接收器回報面板像素、縮放比例、橫直方向與更新率。已知機型提供像素密度，未知時主機以 264 ppi 估算虛擬螢幕的實體尺寸。一次 12.9 吋 M2 iPad Pro 的 USB 連線協商為 **2732 × 2048、120 Hz、HDR**。持續呈現幀率、面板實際更新率及 HDR 亮度仍需各自量測。其他 iPad 依能力協商 HDR10、Display P3 SDR 或 sRGB，必要時可降至 60 Hz SDR。
+- **傳輸丟幀時的 60 Hz 降級（公開通用預覽）**。串流協商高於 60 Hz、且未手動指定幀率或更新率時，主機才會啟用這項降級。連續兩個統計區間都必須各新增至少 8 個傳輸丟幀，且各自的編碼速率都至少為 30 fps，主機才會嘗試以 60 Hz 重啟串流。重新連線可再次協商高刷。這項機制只適用於公開預覽，已移除 60 Hz 模式的客製部署仍沿用原有設定。
+- **MacBook 與 iPad 同時出聲**。實測的 MacBook Pro 透過額外的 USB 雙輸出服務，讓內建喇叭與 iPad 同時播放。使用者確認這組配置可日常使用，Mac 的音量鍵和靜音鍵會一起控制兩端。公開版提供傳往 iPad 的 48 kHz 雙聲道 PCM 串流，雙輸出服務需另外配置。更換 USB-C 資料線後連線正常。該次換線沒有兩端喇叭出聲時間差的客觀量測。
+- **Wi-Fi 為開發測試路徑**。先經 USB 配對，兩端使用同一個區域網路。iPad 可在接收器選「使用 Wi-Fi 連線」，並依系統提示啟用區域網路權限。Mac 端先結束原本的 USB 主機，再以 `open -a "AutoSidecar Companion" --args --lan-interface en0` 啟動 LAN 主機。將 `en0` 換成本機連上該區網的介面名稱。找到 Mac 後仍會驗證配對金鑰。無線自動重連、輸入與長時間音訊仍待本版實機驗收，日用雙輸出的驗證僅涵蓋 USB。
 
 ## Mac 介面預覽
 
@@ -107,7 +120,7 @@ xcrun swiftc -swift-version 6 macOSHost/Host/MacBookLayout.swift CompanionTests/
 
 **0.2.1 已驗證**。195 項 Swift 單元測試、Mac 通用預覽套件與 iPadOS 裝置版的編譯及封裝檢查。Mac 預覽包未公證；iPad 測試產物未簽署。
 
-**待實機驗證**。此版本在不同 iPad 上的實體 USB 配對、MacBook 外放和輸入、Mac mini 無螢幕冷啟動及 XREAL 拔插接手。120 FPS 是協商上限，接收器統計屬軟體量測。模擬器只供編譯檢查，實體 iPad 才能取得 Metal 畫面呈現回呼。面板實際更新率、HDR 亮度及聲音延遲仍需量測。Mac 虛擬螢幕使用執行時取得的 `CGVirtualDisplay` 私有 API，支援狀況會隨系統版本而異。
+**待實機驗證**。公開版仍待跨 iPad 機型的首次配對、MacBook 輸入與 iPad 音訊播放、Mac mini 無螢幕冷啟動及 XREAL 拔插接手驗收。接收器統計屬軟體量測，Metal 呈現回呼需要實體 iPad。Mac 虛擬螢幕使用執行時取得的 `CGVirtualDisplay` 私有 API，支援狀況會隨系統版本而異。
 
 ## 簽署與授權
 

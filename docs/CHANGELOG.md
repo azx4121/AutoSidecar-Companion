@@ -1,5 +1,9 @@
 # AutoSidecar Companion 版本紀錄
 
+## 尚未發行 / Unreleased
+
+- iPad 的有線等待畫面新增「連線（USB-C）」，可沿用既有配對重試。 / The wired waiting screen now offers **Connect (USB-C)** to retry with the existing pairing.
+
 ## 0.2.1 · 自適應顯示開發預覽
 
 - 原生解析度與方向沿用接收器面板回報。新增低耗電與嚴重熱壓力的更新率限制。

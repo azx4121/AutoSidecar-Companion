@@ -104,9 +104,9 @@ final class AppModel {
         UIApplication.shared.isIdleTimerDisabled = true
     }
 
-    func reconnect() {
+    func reconnect(wirelessEnabled: Bool? = nil) {
         session?.stop(reason: "user reconnect")
-        activate()
+        activate(wirelessEnabled: wirelessEnabled)
     }
 
     /// Leaving the foreground: with audio running, keep the session and pause
@@ -301,7 +301,7 @@ struct RootView: View {
                     ZStack {
                         Backdrop()
                         StatusScreen(info: statusInfo, enableWireless: openWiFi,
-                                     enableWired: openUSB,
+                                     enableWired: openUSB, retryWired: { app.reconnect(wirelessEnabled: false) },
                                      selectWirelessMac: { app.session?.connectWireless(to: $0) })
                     }
                     .transition(.opacity)
@@ -396,7 +396,7 @@ struct ControlsPanel: View {
                 : Binding(get: { metalRenderer }, set: { metalRenderer = $0; app.setMetalRenderer($0) }),
             pairedMacs: connection.pairedMacs.map { PairedMacRow(name: $0.name, fingerprint: $0.fingerprint) },
             forgetPaired: { app.session?.forgetPairedMacs() },
-            reconnect: app.reconnect,
+            reconnect: { app.reconnect() },
             device: app.deviceInfo)
     }
 
