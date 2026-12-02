@@ -66,10 +66,12 @@ struct StatusScreen: View {
     let info: StatusInfo
     let enableWireless: () -> Void
     let enableWired: () -> Void
+    let retryWired: () -> Void
     let selectWirelessMac: (String) -> Void
     /// When waiting began, for the re-plug hint (BUG-037: after the Mac
     /// restarts, the iPad stays off its USB bus until the cable is re-plugged).
     @State private var waitingSince = Date()
+    @State private var wiredRetryCoolingDown = false
     static let replugHintDelay: TimeInterval = 20
 
     var body: some View {
@@ -81,7 +83,25 @@ struct StatusScreen: View {
                     .foregroundStyle(.white)
                 statusLine
             }
-            if !info.wirelessEnabled { steps }
+            if !info.wirelessEnabled {
+                Button {
+                    guard !wiredRetryCoolingDown else { return }
+                    waitingSince = Date()
+                    wiredRetryCoolingDown = true
+                    retryWired()
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(2))
+                        wiredRetryCoolingDown = false
+                    }
+                } label: {
+                    Label(uiText("Connect (USB-C)"), systemImage: "cable.connector")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(wiredRetryCoolingDown || info.stage == .starting || info.stage == .connecting)
+                .accessibilityIdentifier("wired-reconnect")
+                .accessibilityHint(uiText("Listen again for a wired connection using your existing pairing."))
+                steps
+            }
             wirelessControls
             if info.wirelessEnabled {
                 Button(action: enableWired) {
